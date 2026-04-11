@@ -3,16 +3,19 @@ JWT Authentication — Register, Login, Token doğrulama.
 """
 
 import uuid
+import logging
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 from pydantic import BaseModel, EmailStr
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from slowapi import Limiter
+from slowapi.util import get_remote_address
 
 from app.config import get_settings
 from app.database import get_db
@@ -22,6 +25,8 @@ router = APIRouter()
 settings = get_settings()
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 security = HTTPBearer()
+limiter = Limiter(key_func=get_remote_address)
+auth_logger = logging.getLogger("app.api.auth")
 
 
 # --- Pydantic Schemas ---
@@ -91,9 +96,9 @@ async def get_current_user(
 # --- Endpoint'ler ---
 
 @router.post("/register", response_model=TokenResponse, status_code=201)
-async def register(body: RegisterRequest, db: AsyncSession = Depends(get_db)):
+@limiter.limit("10/minute")
+async def register(request: Request, body: RegisterRequest, db: AsyncSession = Depends(get_db)):
     """Yeni kullanıcı kaydı."""
-    # Email kontrolü
     existing = await db.execute(select(User).where(User.email == body.email))
     if existing.scalar_one_or_none():
         raise HTTPException(status_code=400, detail="Bu email zaten kayıtlı")
@@ -108,6 +113,8 @@ async def register(body: RegisterRequest, db: AsyncSession = Depends(get_db)):
     await db.commit()
     await db.refresh(user)
 
+    auth_logger.info("user_registered", email=user.email, user_id=str(user.id))
+
     token = create_access_token({"sub": str(user.id)})
     return TokenResponse(
         access_token=token,
@@ -116,16 +123,20 @@ async def register(body: RegisterRequest, db: AsyncSession = Depends(get_db)):
 
 
 @router.post("/login", response_model=TokenResponse)
-async def login(body: LoginRequest, db: AsyncSession = Depends(get_db)):
+@limiter.limit("20/minute")
+async def login(request: Request, body: LoginRequest, db: AsyncSession = Depends(get_db)):
     """Kullanıcı girişi."""
     result = await db.execute(select(User).where(User.email == body.email))
     user = result.scalar_one_or_none()
 
     if not user or not verify_password(body.password, user.hashed_password):
+        auth_logger.warning("login_failed", email=body.email)
         raise HTTPException(status_code=401, detail="Email veya şifre hatalı")
 
     if not user.is_active:
         raise HTTPException(status_code=403, detail="Hesap deaktif")
+
+    auth_logger.info("user_logged_in", email=user.email, user_id=str(user.id))
 
     token = create_access_token({"sub": str(user.id)})
     return TokenResponse(
