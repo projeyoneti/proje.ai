@@ -10,11 +10,11 @@ import io
 
 from app.database import get_db
 from app.api.auth import get_current_user
+from app.api.authz import require_project_ownership
 from app.models.user import User
 from app.models.project import Project
 from app.services.excel_generator import ExcelGenerator
 from app.services.export_packager import ExportPackager
-from sqlalchemy import select
 
 router = APIRouter()
 
@@ -26,12 +26,7 @@ async def generate_excel(
     db: AsyncSession = Depends(get_db),
 ):
     """Projenin Excel raporunu oluştur ve indir."""
-    result = await db.execute(
-        select(Project).where(Project.id == uuid.UUID(project_id))
-    )
-    project = result.scalar_one_or_none()
-    if not project:
-        raise HTTPException(status_code=404, detail="Proje bulunamadı")
+    project = await require_project_ownership(db, project_id, user.id)
 
     generator = ExcelGenerator(project_id, db)
     excel_bytes = await generator.generate()
@@ -53,12 +48,7 @@ async def create_export_package(
     db: AsyncSession = Depends(get_db),
 ):
     """Projenin tüm çıktılarını ZIP olarak indir."""
-    result = await db.execute(
-        select(Project).where(Project.id == uuid.UUID(project_id))
-    )
-    project = result.scalar_one_or_none()
-    if not project:
-        raise HTTPException(status_code=404, detail="Proje bulunamadı")
+    project = await require_project_ownership(db, project_id, user.id)
 
     packager = ExportPackager(project_id, db)
     zip_bytes = await packager.create_package(include_originals=include_originals)

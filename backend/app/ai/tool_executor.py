@@ -54,8 +54,8 @@ async def _exec_extract(params, project_id, user_id, db):
     """Belgeyi AI ile analiz et (stub — gerçek implementasyon extraction service'de)."""
     doc_id = params.get("document_id")
     doc = await db.get(Document, uuid.UUID(doc_id))
-    if not doc:
-        raise ValueError(f"Belge bulunamadı: {doc_id}")
+    if not doc or str(doc.project_id) != project_id:
+        raise ValueError(f"Belge bulunamadı veya erişim reddedildi: {doc_id}")
 
     doc.status = "processing"
     await db.commit()
@@ -69,22 +69,19 @@ async def _exec_extract(params, project_id, user_id, db):
 
 async def _exec_update_field(params, project_id, user_id, db):
     """Bir alanın değerini güncelle."""
-    result = await db.execute(
-        select(ExtractedField).join(Document).where(
+    # Tek sorgu: proje sahiplik + field_name + optional document_id
+    query = (
+        select(ExtractedField)
+        .join(Document)
+        .where(
             Document.project_id == uuid.UUID(project_id),
             ExtractedField.field_name == params["field_name"],
         )
     )
-
-    # document_id verilmişse ona göre filtrele
     if "document_id" in params:
-        result = await db.execute(
-            select(ExtractedField).where(
-                ExtractedField.document_id == uuid.UUID(params["document_id"]),
-                ExtractedField.field_name == params["field_name"],
-            )
-        )
+        query = query.where(ExtractedField.document_id == uuid.UUID(params["document_id"]))
 
+    result = await db.execute(query)
     field = result.scalar_one_or_none()
     if not field:
         raise ValueError(f"Alan bulunamadı: {params['field_name']}")
@@ -127,7 +124,7 @@ async def _exec_update_excel_cell(params, project_id, user_id, db):
 async def _exec_query(params, project_id, user_id, db):
     """Proje verilerini sorgula."""
     query_type = params.get("query", "")
-    pid = uuid.UUID(params.get("project_id", project_id))
+    pid = uuid.UUID(project_id)
 
     if query_type == "toplam_tutar":
         result = await db.execute(
@@ -198,8 +195,7 @@ async def _exec_query(params, project_id, user_id, db):
 
 async def _exec_generate_excel(params, project_id, user_id, db):
     """Excel oluştur."""
-    pid = params.get("project_id", project_id)
-    generator = ExcelGenerator(pid, db)
+    generator = ExcelGenerator(project_id, db)
     excel_bytes = await generator.generate()
     return {"message": "Excel raporu oluşturuldu", "size_bytes": len(excel_bytes)}
 
@@ -214,8 +210,7 @@ async def _exec_fill_template(params, project_id, user_id, db):
 
 async def _exec_export(params, project_id, user_id, db):
     """Rapor paketi oluştur."""
-    pid = params.get("project_id", project_id)
-    packager = ExportPackager(pid, db)
+    packager = ExportPackager(project_id, db)
     zip_bytes = await packager.create_package(
         include_originals=params.get("include_originals", True)
     )
@@ -224,7 +219,7 @@ async def _exec_export(params, project_id, user_id, db):
 
 async def _exec_create_table(params, project_id, user_id, db):
     """Yeni tablo/sayfa oluştur."""
-    pid = uuid.UUID(params.get("project_id", project_id))
+    pid = uuid.UUID(project_id)
     table = CustomTable(
         project_id=pid,
         table_name=params["table_name"],
@@ -248,7 +243,7 @@ async def _exec_approve(params, project_id, user_id, db):
     count = 0
     for doc_id in params.get("document_ids", []):
         doc = await db.get(Document, uuid.UUID(doc_id))
-        if doc:
+        if doc and str(doc.project_id) == project_id:
             doc.status = "approved"
             await db.execute(
                 update(ExtractedField).where(
@@ -262,7 +257,7 @@ async def _exec_approve(params, project_id, user_id, db):
 
 async def _exec_list_docs(params, project_id, user_id, db):
     """Belgeleri listele."""
-    pid = uuid.UUID(params.get("project_id", project_id))
+    pid = uuid.UUID(project_id)
     query = select(Document).where(Document.project_id == pid)
 
     status_filter = params.get("status")

@@ -21,8 +21,12 @@ async def list_templates(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Şablon listesi."""
-    result = await db.execute(select(Template).order_by(Template.created_at.desc()))
+    """Şablon listesi — kullanıcının kendi şablonları + global şablonlar."""
+    result = await db.execute(
+        select(Template).where(
+            (Template.created_by == user.id) | (Template.created_by.is_(None))
+        ).order_by(Template.created_at.desc())
+    )
     templates = result.scalars().all()
 
     return {
@@ -84,10 +88,12 @@ async def delete_template(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Şablonu sil."""
+    """Şablonu sil — sadece sahibi silebilir."""
     template = await db.get(Template, uuid.UUID(template_id))
     if not template:
         raise HTTPException(status_code=404, detail="Şablon bulunamadı")
+    if template.created_by != user.id:
+        raise HTTPException(status_code=403, detail="Bu şablonu silme yetkiniz yok")
 
     await db.delete(template)
     await db.commit()

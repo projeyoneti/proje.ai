@@ -30,11 +30,13 @@ async def _process(document_id: str):
     from app.database import AsyncSessionLocal
     from app.models.document import Document
     from app.models.extracted_field import ExtractedField
+    from app.models.project import Project
     from app.models.user_settings import UserSettings
     from app.services.storage import StorageService
     from app.services.extraction import vision_extractor
     from app.ai.provider_manager import get_provider
     from app.config import get_settings
+    from app.api.settings import decrypt_api_key
     from sqlalchemy import select
 
     settings = get_settings()
@@ -53,19 +55,38 @@ async def _process(document_id: str):
             storage = StorageService()
             file_content = await storage.download_file(doc.file_path)
 
-            # Provider config (varsayılan kullan)
+            # Proje sahibinin ayarlarını al
+            project_result = await db.execute(
+                select(Project).where(Project.id == doc.project_id)
+            )
+            project = project_result.scalar_one_or_none()
+            if not project:
+                raise ValueError(f"Proje bulunamadı: {doc.project_id}")
+
+            user_settings_result = await db.execute(
+                select(UserSettings).where(UserSettings.user_id == project.owner_id)
+            )
+            user_settings = user_settings_result.scalar_one_or_none()
+
+            provider_name = user_settings.ai_provider if user_settings else "claude"
+
             config = {
                 "claude_api_key": settings.ANTHROPIC_API_KEY,
                 "openai_api_key": settings.OPENAI_API_KEY,
                 "gemini_api_key": settings.GEMINI_API_KEY,
+                "qwen_api_key": settings.QWEN_API_KEY,
+                "ollama_url": settings.OLLAMA_URL,
             }
 
-            # İlk mevcut provider'ı kullan
-            provider_name = "claude"
-            if settings.OPENAI_API_KEY and not settings.ANTHROPIC_API_KEY:
-                provider_name = "openai"
-            elif settings.GEMINI_API_KEY and not settings.ANTHROPIC_API_KEY:
-                provider_name = "gemini"
+            # Kullanıcının kendi API key'i varsa decrypt edip ekle
+            if user_settings and user_settings.encrypted_api_key:
+                try:
+                    user_api_key = decrypt_api_key(user_settings.encrypted_api_key)
+                    key_name = f"{provider_name}_api_key"
+                    if key_name in config:
+                        config[key_name] = user_api_key
+                except Exception:
+                    pass
 
             provider = get_provider(provider_name, config)
 

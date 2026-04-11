@@ -25,6 +25,12 @@ def _get_fernet():
     return Fernet(key)
 
 
+def decrypt_api_key(encrypted_key: str) -> str:
+    """Şifreli API key'i çöz."""
+    fernet = _get_fernet()
+    return fernet.decrypt(encrypted_key.encode()).decode()
+
+
 @router.get("/ai-providers")
 async def list_providers():
     """Kullanılabilir AI provider listesi."""
@@ -56,7 +62,14 @@ async def list_providers():
                 "name": "Alibaba Qwen",
                 "models": ["qwen-vl-max"],
                 "supports_vision": True,
-                "supports_tools": False,
+                "supports_tools": True,
+            },
+            {
+                "id": "mock",
+                "name": "Mock AI (Test)",
+                "models": ["mock-1.0"],
+                "supports_vision": True,
+                "supports_tools": True,
             },
             {
                 "id": "ollama",

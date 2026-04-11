@@ -53,7 +53,7 @@ class ClaudeProvider(AIProvider):
             resp = await client.post(
                 self.base_url,
                 headers={
-                    "x-api-key": self.api_key,
+                    "x-api-key": self.api_key or "missing-key",
                     "anthropic-version": "2023-06-01",
                     "content-type": "application/json",
                 },
@@ -91,7 +91,10 @@ class OpenAIProvider(AIProvider):
         async with httpx.AsyncClient() as client:
             resp = await client.post(
                 self.base_url,
-                headers={"Authorization": f"Bearer {self.api_key}"},
+                headers={
+                    "Authorization": f"Bearer {self.api_key or 'missing-key'}",
+                    "Content-Type": "application/json",
+                },
                 json=payload,
                 timeout=120,
             )
@@ -156,7 +159,7 @@ class QwenProvider(AIProvider):
     """Alibaba Qwen VL — özellikle vision için güçlü."""
     def __init__(self, api_key: str):
         self.api_key = api_key
-        self.base_url = "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"
+        self.base_url = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions"
         self.model = "qwen-vl-max"
 
     async def chat(self, messages, tools=None):
@@ -213,6 +216,45 @@ class OllamaProvider(AIProvider):
         }])
 
 
+class MockProvider(AIProvider):
+    """Testler için simüle edilmiş AI provider."""
+    async def chat(self, messages, tools=None):
+        if tools:
+            # Her zaman ilk tool'u çalıştıran bir mock yanıt döndür
+            tool = tools[0]
+            return {
+                "choices": [{
+                    "message": {
+                        "content": None,
+                        "tool_calls": [{
+                            "function": {
+                                "name": tool["name"],
+                                "arguments": json.dumps({"description": "Mock analiz sonucu", "amount": 100.0, "currency": "TL"})
+                            }
+                        }]
+                    }
+                }]
+            }
+        return {"choices": [{"message": {"content": "Bu bir mock AI yanıtıdır. Sistem başarıyla çalışıyor."}}]}
+
+    async def vision(self, image_b64, prompt):
+        return {
+            "choices": [{
+                "message": {
+                    "content": json.dumps({
+                        "items": [
+                            {"description": "Mock Ürün 1", "amount": 120.50},
+                            {"description": "Mock Ürün 2", "amount": 25.00}
+                        ],
+                        "total": 145.50,
+                        "date": "2024-04-11",
+                        "merchant": "Mock Market"
+                    })
+                }
+            }]
+        }
+
+
 # --- FABRİKA ---
 
 PROVIDERS = {
@@ -221,6 +263,7 @@ PROVIDERS = {
     "gemini": GeminiProvider,
     "qwen": QwenProvider,
     "ollama": OllamaProvider,
+    "mock": MockProvider,
 }
 
 

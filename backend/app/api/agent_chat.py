@@ -10,6 +10,8 @@ from jose import JWTError, jwt
 
 from app.database import get_db, AsyncSessionLocal
 from app.api.auth import get_current_user
+from app.api.authz import require_project_ownership
+from app.api.settings import decrypt_api_key
 from app.config import get_settings
 from app.models.user import User
 from app.models.user_settings import UserSettings
@@ -37,7 +39,7 @@ async def _get_user_from_token(token: str, db: AsyncSession) -> User | None:
 
 
 async def _get_provider_config(user_id: uuid.UUID, db: AsyncSession) -> tuple[str, dict]:
-    """Kullanıcının provider tercihini ve config'ini al."""
+    """Kullanıcının provider tercihini ve config'ini al. Kullanıcı API key'i varsa decrypt edip ekler."""
     result = await db.execute(
         select(UserSettings).where(UserSettings.user_id == user_id)
     )
@@ -52,6 +54,17 @@ async def _get_provider_config(user_id: uuid.UUID, db: AsyncSession) -> tuple[st
         "qwen_api_key": settings.QWEN_API_KEY,
         "ollama_url": settings.OLLAMA_URL,
     }
+
+    # Kullanıcının kendi API key'i varsa decrypt edip provider config'ine ekle
+    if user_settings and user_settings.encrypted_api_key:
+        try:
+            user_api_key = decrypt_api_key(user_settings.encrypted_api_key)
+            key_name = f"{provider_name}_api_key"
+            if key_name in config:
+                config[key_name] = user_api_key
+        except Exception:
+            # Decrypt hatası → server env key'ine fallback
+            pass
 
     return provider_name, config
 
@@ -73,6 +86,14 @@ async def agent_websocket(
         user = await _get_user_from_token(token, db)
         if not user:
             await websocket.send_json({"type": "error", "message": "Yetkilendirme hatası"})
+            await websocket.close()
+            return
+
+        # Proje sahiplik doğrulaması
+        try:
+            await require_project_ownership(db, project_id, user.id)
+        except HTTPException:
+            await websocket.send_json({"type": "error", "message": "Bu projeye erişim yetkiniz yok"})
             await websocket.close()
             return
 
@@ -124,6 +145,7 @@ async def agent_message(
     db: AsyncSession = Depends(get_db),
 ):
     """HTTP alternatifi — WebSocket kullanamayan istemciler için."""
+    await require_project_ownership(db, project_id, user.id)
     provider_name, config = await _get_provider_config(user.id, db)
 
     agent = AgentRouter(provider_name, config, db)

@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useParams } from 'react-router-dom'
 import { useDocuments, useDocument, useUpdateField } from '../api/hooks'
+import { Search, SearchPlus, SearchMinus, Maximize } from 'lucide-react'
 import AgentChat from '../components/AgentChat'
 
 const FIELD_LABELS: Record<string, string> = {
@@ -23,6 +24,37 @@ export default function ExtractionReview() {
   const { data: docDetail } = useDocument(selectedDocId || '')
   const updateField = useUpdateField()
 
+  // Zoom & Pan states
+  const [scale, setScale] = useState(1)
+  const [position, setPosition] = useState({ x: 0, y: 0 })
+  const [isDragging, setIsDragging] = useState(false)
+  const dragStart = useRef({ x: 0, y: 0 })
+  const imageRef = useRef<HTMLImageElement>(null)
+
+  const handleWheel = (e: React.WheelEvent) => {
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault()
+      const zoomFactor = -e.deltaY * 0.01
+      setScale(s => Math.min(Math.max(0.5, s + zoomFactor), 4))
+    }
+  }
+
+  const handleMouseDown = (e: React.MouseEvent) => {
+    setIsDragging(true)
+    dragStart.current = { x: e.clientX - position.x, y: e.clientY - position.y }
+  }
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (isDragging) {
+      setPosition({
+        x: e.clientX - dragStart.current.x,
+        y: e.clientY - dragStart.current.y
+      })
+    }
+  }
+
+  const handleMouseUp = () => setIsDragging(false)
+
   const documents = docsData?.documents || []
 
   useEffect(() => {
@@ -30,6 +62,12 @@ export default function ExtractionReview() {
       setSelectedDocId(documents[0].id)
     }
   }, [documents, selectedDocId])
+
+  // Reset zoom on document change
+  useEffect(() => {
+    setScale(1)
+    setPosition({ x: 0, y: 0 })
+  }, [selectedDocId])
 
   const fields = docDetail?.fields || []
 
@@ -78,15 +116,43 @@ export default function ExtractionReview() {
         </div>
 
         {/* Orta — Belge Önizleme */}
-        <div className="doc-preview">
+        <div 
+          className="doc-preview" 
+          onWheel={handleWheel}
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onMouseUp={handleMouseUp}
+          onMouseLeave={handleMouseUp}
+          style={{ position: 'relative', overflow: 'hidden', cursor: isDragging ? 'grabbing' : 'grab' }}
+        >
           {selectedDocId ? (
-            <img
-              src={`/api/documents/${selectedDocId}/preview`}
-              alt="Belge önizleme"
-              onError={(e) => {
-                (e.target as HTMLImageElement).style.display = 'none'
-              }}
-            />
+            <>
+              <div style={{
+                position: 'absolute', top: 16, right: 16, zIndex: 10,
+                display: 'flex', gap: 8, background: 'var(--bg-glass)', padding: 8, borderRadius: 8, backdropFilter: 'blur(10px)'
+              }}>
+                <button className="btn btn-secondary btn-sm" onClick={() => setScale(s => Math.min(s + 0.2, 4))}><SearchPlus size={16} /></button>
+                <button className="btn btn-secondary btn-sm" onClick={() => setScale(s => Math.max(s - 0.2, 0.5))}><SearchMinus size={16} /></button>
+                <button className="btn btn-secondary btn-sm" onClick={() => { setScale(1); setPosition({x:0, y:0}) }}><Maximize size={16} /></button>
+              </div>
+              <img
+                ref={imageRef}
+                src={`/api/documents/${selectedDocId}/preview`}
+                alt="Belge önizleme"
+                draggable={false}
+                style={{
+                  transform: `translate(${position.x}px, ${position.y}px) scale(${scale})`,
+                  transformOrigin: 'center center',
+                  transition: isDragging ? 'none' : 'transform 0.1s ease',
+                  maxWidth: '100%',
+                  maxHeight: '100%',
+                  objectFit: 'contain'
+                }}
+                onError={(e) => {
+                  (e.target as HTMLImageElement).style.display = 'none'
+                }}
+              />
+            </>
           ) : (
             <div className="empty-state">
               <div className="empty-icon">📄</div>

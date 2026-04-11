@@ -15,10 +15,10 @@ settings = get_settings()
 async def lifespan(app: FastAPI):
     """Uygulama başlatma/kapatma."""
     # Startup
-    print("🚀 Proje Raporlama Sistemi başlatılıyor...")
+    print("--- Proje Raporlama Sistemi baslatiliyor ---")
     yield
     # Shutdown
-    print("👋 Sistem kapatılıyor...")
+    print("--- Sistem kapatiliyor ---")
 
 
 app = FastAPI(

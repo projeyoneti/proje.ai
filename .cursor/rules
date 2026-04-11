@@ -1,0 +1,222 @@
+<!-- gsd-project-start source:PROJECT.md -->
+## Project
+
+**Belgeİşlem Platformu — Geliştirme ve Production Hazırlık**
+
+FastAPI (Python) + React (TypeScript/Vite) tabanlı bir belge işleme ve AI ajan platformu. Kullanıcılar proje oluşturur, belge (PDF, Word, Excel vb.) yükler, AI sağlayıcılarıyla (Claude, OpenAI, Gemini, Qwen, Ollama) belgelerden veri çıkarır, Excel/şablon raporlar üretir ve WebSocket üzerinden AI ajanıyla belgelerle sohbet eder. Mevcut kod tabanı temel işlevselliğe sahip ancak güvenlik açıkları, test eksikliği ve production hazırlığı konusunda önemli boşluklar içeriyor. Bu proje bu boşlukları kapatıp ürünü production-ready hale getirmeyi hedefliyor.
+
+**Core Value:** Kullanıcılar belgelerini yükleyip AI ile otomatik veri çıkarabilmeli, güvenli bir şekilde yönetebilmeli ve çıktı üretebilmeli — bu temel akış kesintisiz ve güvenli çalışmalı.
+
+### Constraints
+
+- **Tech stack**: Python/FastAPI backend + TypeScript/React frontend değiştirilmez
+- **Database**: PostgreSQL, async SQLAlchemy
+- **AI sağlayıcılar**: Mevcut provider_manager.py yapısı korunur
+- **Celery**: Arka plan işleri için Redis-backed Celery devam eder
+<!-- gsd-project-end -->
+
+<!-- gsd-stack-start source:codebase/STACK.md -->
+## Technology Stack
+
+## Languages
+- Python — Backend API, workers, document/AI pipeline (`backend/app/`, `backend/scripts/`)
+- TypeScript — Frontend SPA (`frontend/src/`)
+- SQL — Migrations and schema via Alembic (`backend/alembic/`)
+## Runtime
+- Node.js — Required for Vite dev server and frontend build (exact version not pinned in repo)
+- CPython — Backend (version not pinned; no `.python-version` or `pyproject.toml`; use a version compatible with pinned packages, typically 3.10+)
+- **Frontend:** npm — Lockfile present: `frontend/package-lock.json`
+- **Backend:** pip — `backend/requirements.txt` with pinned versions; no Poetry/uv lockfile
+## Frameworks
+- FastAPI `0.115.0` — HTTP API and WebSockets (`backend/app/main.py`, `backend/app/api/`)
+- React `^19.2.4` — UI (`frontend/package.json`)
+- React Router `^7.14.0` — Client routing
+- SQLAlchemy `2.0.35` with asyncio — ORM (`backend/app/database.py`, models)
+- Alembic `1.13.0` — DB migrations (`backend/alembic/`, `backend/alembic.ini`)
+- Celery `5.4.0` — Background tasks (`backend/app/workers/`)
+- Not detected — No Vitest/Jest in `frontend/package.json`; no pytest in `backend/requirements.txt`; no `*.test.*` / `*.spec.*` files found
+- Vite `^8.0.4` — Dev server and production bundle (`frontend/vite.config.ts`)
+- `@vitejs/plugin-react` — React Fast Refresh
+- TypeScript `~6.0.2` — Frontend type-checking (`frontend/tsconfig*.json`)
+- uvicorn `[standard]` `0.30.0` — ASGI server for FastAPI (declared in `backend/requirements.txt`)
+## Key Dependencies
+- `asyncpg` `0.30.0` — Async PostgreSQL driver used with SQLAlchemy URL scheme `postgresql+asyncpg://` (`backend/app/database.py`)
+- `httpx` `0.27.0` — Outbound HTTP to AI provider APIs (`backend/app/ai/provider_manager.py`)
+- `pydantic` / `pydantic-settings` — Settings and request/response models (`backend/app/config.py`)
+- `axios` `^1.15.0` — Frontend HTTP client (`frontend/src/api/client.ts`)
+- `@tanstack/react-query` `^5.97.0` — Server state on the frontend
+- `redis` `5.2.0` — Celery broker and result backend (`backend/app/workers/celery_app.py`)
+- `minio` `7.2.0` — S3-compatible object storage client (`backend/app/services/storage.py`)
+- `python-jose[cryptography]` — JWT encoding/decoding (`backend/app/api/auth.py`)
+- `passlib[bcrypt]` — Password hashing (`backend/app/api/auth.py`)
+- `websockets` `13.0` — Dependency stack for real-time features alongside FastAPI WebSockets (`backend/app/api/agent_chat.py`)
+- `pypdf`, `pdfplumber`, `reportlab` — PDF read/write
+- `openpyxl` — Excel
+- `python-docx` — Word
+- `opencv-python-headless`, `Pillow` — Image handling
+- `cryptography` — Crypto primitives as needed by dependencies and app crypto
+## Configuration
+- Backend loads from optional `.env` via Pydantic `BaseSettings` (`backend/app/config.py`, `class Config: env_file = ".env"`). Do not commit secrets; variable **names** include `DATABASE_URL`, `REDIS_URL`, `MINIO_*`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `QWEN_API_KEY`, `OLLAMA_URL`, `JWT_SECRET`, `APP_ENV`, `CONFIDENCE_THRESHOLD`, `MAX_UPLOAD_MB`, `ENCRYPTION_KEY`.
+- Alembic URL is also set in `backend/alembic.ini` (keep in sync with deployment `DATABASE_URL`).
+- Frontend: `frontend/vite.config.ts` — dev port `5173`, proxy `/api` → `http://localhost:8000`, WebSocket proxy for `/api/agent/ws`
+- Frontend: `frontend/tsconfig.json`, `frontend/tsconfig.app.json`, `frontend/tsconfig.node.json`
+- Frontend lint: `frontend/eslint.config.js` (flat config, TypeScript ESLint, React Hooks, React Refresh)
+- Compose stack for local infra: `docker-compose.yml` — PostgreSQL 16, Redis 7, MinIO (services `db`, `redis`, `minio`)
+## Platform Requirements
+- Node.js + npm for `frontend/` (`npm run dev`, `npm run build`)
+- Python 3.x with pip for `backend/` (install from `backend/requirements.txt`)
+- Optional: Docker Compose for Postgres, Redis, and MinIO per `docker-compose.yml`
+- For AI features: API keys or a running Ollama instance per settings in `backend/app/config.py`
+- ASGI process (uvicorn or compatible) serving `backend/app/main.py` FastAPI app
+- PostgreSQL reachable via `DATABASE_URL`
+- Redis for Celery
+- MinIO or S3-compatible endpoint matching `MINIO_*` settings
+- Static hosting or CDN for Vite `frontend` build output (`npm run build` → `frontend/dist/`)
+<!-- gsd-stack-end -->
+
+<!-- gsd-conventions-start source:CONVENTIONS.md -->
+## Conventions
+
+## Naming Patterns
+- **Frontend (TypeScript/React):** PascalCase for route and UI components (e.g. `AgentChat.tsx`, `ExtractionReview.tsx`, `ProjectDashboard.tsx`). Lowercase for entry and API modules (`main.tsx`, `client.ts`, `hooks.ts`).
+- **Backend (Python):** `snake_case` module filenames (`provider_manager.py`, `agent_chat.py`). Package layout under `backend/app/` with `api/`, `models/`, `services/`, `ai/`, `workers/`.
+- **Frontend:** `camelCase` for functions and hooks (`useLogin`, `useProjects`, `handleLogout`). Arrow functions are common in hooks and callbacks.
+- **Backend:** `snake_case` for functions and async route handlers (`get_current_user`, `list_projects`, `hash_password`).
+- **Frontend:** `camelCase` (`queryClient`, `projectId`, `formData`).
+- **Backend:** `snake_case` (`user_id`, `filtered_messages`). Pydantic fields use `snake_case` aligned with JSON/API payloads (e.g. `full_name`, `start_date`).
+- **Frontend:** Inline object types and `React.ReactNode` for children; no dedicated `types/` folder observed—types are co-located or inferred from API usage.
+- **Backend:** SQLAlchemy 2.0 style `Mapped[...]` annotations on models (`backend/app/models/user.py`). Pydantic `BaseModel` classes for request/response schemas, often suffixed with `Request`, `Response`, `Create`, `Update` (e.g. `RegisterRequest`, `ProjectResponse`, `ProjectCreate` in `backend/app/api/auth.py`, `backend/app/api/projects.py`).
+## Code Style
+- **Frontend:** No Prettier or Biome config in the repository. Rely on ESLint-driven consistency and editor defaults. TypeScript compiler enforces unused symbol rules (see below).
+- **Backend:** No Black, Ruff, or isort configuration files. PEP 8–style layout is followed informally (4-space indent, module docstrings).
+- **Frontend:** ESLint 9 flat config in `frontend/eslint.config.js`:
+- **Run command:** `npm run lint` from `frontend/` (script: `eslint .`).
+- Prefer matching these settings for new code: `noUnusedLocals`, `noUnusedParameters`, `verbatimModuleSyntax` (use `import type` for type-only imports when required), `noFallthroughCasesInSwitch`, `jsx: react-jsx`.
+## Import Organization
+- Not detected in `frontend/tsconfig.app.json`—use relative paths from the importing file (e.g. `./api/client`, `./components/Layout`).
+## Error Handling
+- **Backend:** Raise `fastapi.HTTPException` with `status_code` and Turkish `detail` strings for client errors and auth failures (`backend/app/api/auth.py`). JWT decode errors map to 401. Use `scalar_one_or_none()` and explicit checks for missing entities before raising.
+- **Frontend:** Axios response interceptor on the shared client (`frontend/src/api/client.ts`): on HTTP 401, clear `token`/`user` from `localStorage` and redirect to `/login` if not already there; reject the promise so callers can still handle errors. Mutations/queries surface failures via React Query defaults unless overridden per hook.
+- Backend mixes structured Pydantic `response_model` returns with plain `dict`/`list` constructions in some routes (e.g. project list building in `backend/app/api/projects.py`)—when extending, prefer consistent response shapes per route group.
+## Logging
+- Lifespan and startup messages use `print()` in `backend/app/main.py`.
+- SQLAlchemy `echo` is tied to `APP_ENV == "development"` in `backend/app/database.py` for SQL logging in dev.
+## Comments
+- Module-level docstrings in Python describe purpose in Turkish (`backend/app/main.py`, `backend/app/config.py`, model files).
+- Section comments in TS group related hooks (e.g. `// === Auth ===` in `frontend/src/api/hooks.ts`).
+- Inline comments clarify non-obvious behavior (e.g. JWT interceptor redirect in `frontend/src/api/client.ts`).
+- Not used systematically; types are expressed in TypeScript instead.
+## Function Design
+- FastAPI `Depends(get_db)`, `Depends(get_current_user)` for DB session and auth. Request bodies use Pydantic models.
+- Async handlers return dicts or Pydantic models; AI layer returns parsed JSON dicts from HTTP clients (`backend/app/ai/provider_manager.py`).
+## Module Design
+- **Frontend:** Default export for page components and layout (`export default function App`); named exports for hooks in `frontend/src/api/hooks.ts`.
+- **Backend:** Router per module (`router = APIRouter()`), included from `backend/app/main.py`.
+- `backend/app/models/__init__.py` and `backend/app/api/__init__.py` exist for package structure; not a heavy re-export pattern across the whole tree.
+## Styling (Frontend)
+<!-- gsd-conventions-end -->
+
+<!-- gsd-architecture-start source:ARCHITECTURE.md -->
+## Architecture
+
+## Pattern Overview
+- **API-first backend** with versioned REST prefixes under `/api/*` and a health check at `/api/health` (`backend/app/main.py`).
+- **JWT bearer authentication** for HTTP; WebSocket auth uses the same JWT passed as a query parameter (`backend/app/api/auth.py`, `backend/app/api/agent_chat.py`).
+- **Background jobs** decouple upload from vision extraction via Redis-backed Celery (`backend/app/workers/celery_app.py`, `backend/app/workers/extraction_task.py`).
+- **Object storage** for uploaded files (MinIO S3-compatible client in `backend/app/services/storage.py`), with metadata and extracted fields in PostgreSQL.
+## Layers
+- Purpose: Expose REST and WebSocket endpoints, validate inputs with Pydantic models inline in route modules, resolve `Depends(get_db)` and `Depends(get_current_user)`.
+- Location: `backend/app/api/`
+- Contains: `APIRouter` modules — `auth.py`, `projects.py`, `documents.py`, `agent_chat.py`, `templates.py`, `exports.py`, `settings.py`.
+- Depends on: `app.database`, `app.models.*`, `app.services.*`, `app.ai.*` (for agent routes).
+- Used by: Uvicorn serving `app` from `backend/app/main.py`.
+- Purpose: Encapsulate storage, extraction, Excel generation, template filling, export packaging.
+- Location: `backend/app/services/`
+- Contains: `StorageService`, `extraction.py` (vision pipeline), `excel_generator.py`, `template_filler.py`, `export_packager.py`.
+- Depends on: `app.config`, MinIO/HTTP clients, AI providers via `app.ai.provider_manager`.
+- Used by: API routes and Celery tasks (`backend/app/workers/extraction_task.py`).
+- Purpose: SQLAlchemy 2.0 declarative models and relationships; shared `Base` and async session factory.
+- Location: `backend/app/models/` and `backend/app/database.py`
+- Contains: `User`, `Project`, `Document`, `ExtractedField`, `UserSettings`, `AuditLog`, `AgentConversation`, `CustomTable`, `Template` (imports wired in `backend/app/models/__init__.py` for Alembic).
+- Depends on: `Base` from `backend/app/database.py`.
+- Used by: All API modules and workers that need DB access.
+- Purpose: Abstract LLM/vision providers; agent loop with tool definitions and execution.
+- Location: `backend/app/ai/`
+- Contains: `provider_manager.py` (factory for providers), `agent.py` (`AgentRouter`), `tools.py` (tool schemas for the model), `tool_executor.py` (maps tool names to async functions).
+- Depends on: `app.models.*`, `app.services.*` (e.g. Excel/export from tools).
+- Used by: `backend/app/api/agent_chat.py` (WebSocket); worker may use `get_provider` for vision (`backend/app/workers/extraction_task.py`).
+- Purpose: Run CPU/IO-heavy or slow AI work outside the request lifecycle; retry on failure.
+- Location: `backend/app/workers/`
+- Contains: `celery_app.py`, `extraction_task.py`.
+- Depends on: Redis (broker/backend), `AsyncSessionLocal`, services and AI code.
+- Used by: Triggered from API (e.g. after document upload in `backend/app/api/documents.py`).
+- Purpose: SPA routing, authenticated layout, TanStack Query data fetching, Axios API client with JWT.
+- Location: `frontend/src/`
+- Contains: `main.tsx` (QueryClient + Router), `App.tsx` (routes + `PrivateRoute`), `api/client.ts`, `api/hooks.ts`, `pages/*`, `components/*`.
+- Depends on: Vite dev server proxy to backend (`frontend/vite.config.ts`).
+## Data Flow
+- **Server:** Request-scoped `AsyncSession` via `get_db`; Celery uses its own async session per task. Agent sessions cached in module-level `active_agents` in `backend/app/api/agent_chat.py`.
+- **Client:** React Query caches server state (`frontend/src/main.tsx`, `frontend/src/api/hooks.ts`); auth token and user snapshot in `localStorage` (`frontend/src/api/client.ts`, `frontend/src/App.tsx`).
+## Key Abstractions
+- Purpose: Single `FastAPI` instance with CORS and included routers under fixed prefixes.
+- Examples: `backend/app/main.py`
+- Pattern: `app.include_router(..., prefix="/api/...")` — new HTTP areas add a module under `app/api/` and one `include_router` line.
+- Purpose: Async SQLAlchemy sessions for handlers.
+- Examples: `get_db` in `backend/app/database.py`
+- Pattern: `async def endpoint(..., db: AsyncSession = Depends(get_db))`.
+- Purpose: Upload/download object keys for documents.
+- Examples: `backend/app/services/storage.py`
+- Pattern: Class `StorageService` with async-style methods wrapping synchronous MinIO client calls.
+- Purpose: Swap Claude/OpenAI/Gemini/Ollama via one factory.
+- Examples: `backend/app/ai/provider_manager.py`, used in `backend/app/ai/agent.py` and `backend/app/workers/extraction_task.py`
+- Pattern: `get_provider(name, config_dict)` returns an object implementing `chat` / vision APIs consumed by the agent and extraction pipeline.
+- Purpose: Map model-chosen tool names to application operations.
+- Examples: `execute_tool` and `executors` dict in `backend/app/ai/tool_executor.py`
+- Pattern: Add a new key and `_exec_*` coroutine, register the same name in `backend/app/ai/tools.py`.
+## Entry Points
+- Location: `backend/app/main.py`
+- Triggers: `uvicorn app.main:app` (typical dev; not committed as a script here).
+- Responsibilities: Lifespan hooks, CORS, router registration, `/api/health`.
+- Location: `backend/app/workers/celery_app.py`
+- Triggers: `celery -A app.workers.celery_app worker` (from `backend/` with `PYTHONPATH` or package layout as documented by the project).
+- Responsibilities: Consume Redis queue, run `app.workers` tasks.
+- Location: `frontend/src/main.tsx`
+- Triggers: Vite `index.html` entry.
+- Responsibilities: `QueryClientProvider`, `BrowserRouter`, render `App`.
+- Location: `backend/alembic/env.py`, revisions under `backend/alembic/versions/`
+- Triggers: `alembic upgrade head` from `backend/`.
+- Responsibilities: Apply schema changes against async SQLAlchemy metadata from `app.database.Base`.
+## Error Handling
+- Auth failures: 401 from `get_current_user` and JWT decode paths (`backend/app/api/auth.py`, `backend/app/api/agent_chat.py`).
+- WebSocket unauthorized: JSON error then close (`backend/app/api/agent_chat.py`).
+- Celery: task `retry` with countdown on exception (`backend/app/workers/extraction_task.py`).
+## Cross-Cutting Concerns
+<!-- gsd-architecture-end -->
+
+<!-- gsd-skills-start source:skills/ -->
+## Project Skills
+
+No project skills found. Add skills to any of: `.cursor/skills/`, `.agents/skills/`, `.cursor/skills/`, or `.github/skills/` with a `SKILL.md` index file.
+<!-- gsd-skills-end -->
+
+<!-- gsd-workflow-start source:GSD defaults -->
+## GSD Workflow Enforcement
+
+Before using Edit, Write, or other file-changing tools, start work through a GSD command so planning artifacts and execution context stay in sync.
+
+Use these entry points:
+- `/gsd-quick` for small fixes, doc updates, and ad-hoc tasks
+- `/gsd-debug` for investigation and bug fixing
+- `/gsd-execute-phase` for planned phase work
+
+Do not make direct repo edits outside a GSD workflow unless the user explicitly asks to bypass it.
+<!-- gsd-workflow-end -->
+
+
+
+<!-- gsd-profile-start -->
+## Developer Profile
+
+> Profile not yet configured. Run `/gsd-profile-user` to generate your developer profile.
+> This section is managed by `generate-claude-profile` -- do not edit manually.
+<!-- gsd-profile-end -->

@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.api.auth import get_current_user
+from app.api.authz import require_document_ownership, require_project_ownership
 from app.models.user import User
 from app.models.document import Document
 from app.models.extracted_field import ExtractedField
@@ -102,6 +103,7 @@ async def list_documents(
     db: AsyncSession = Depends(get_db),
 ):
     """Projedeki belgeleri listele."""
+    await require_project_ownership(db, project_id, user.id)
     query = select(Document).where(Document.project_id == uuid.UUID(project_id))
 
     if status and status != "all":
@@ -136,9 +138,7 @@ async def get_document(
     db: AsyncSession = Depends(get_db),
 ):
     """Belge detayı ve çıkarılan alanlar."""
-    doc = await db.get(Document, uuid.UUID(document_id))
-    if not doc:
-        raise HTTPException(status_code=404, detail="Belge bulunamadı")
+    doc = await require_document_ownership(db, document_id, user.id)
 
     # Çıkarılan alanlar
     fields_result = await db.execute(
@@ -180,6 +180,16 @@ async def update_field(
     if not field:
         raise HTTPException(status_code=404, detail="Alan bulunamadı")
 
+    # Sahiplik kontrolü: belgenin projesi kullanıcıya ait mi?
+    doc_result = await db.execute(
+        select(Document).join(Project).where(
+            Document.id == field.document_id,
+            Project.owner_id == user.id,
+        )
+    )
+    if not doc_result.scalar_one_or_none():
+        raise HTTPException(status_code=403, detail="Bu alana erişim yetkiniz yok")
+
     if "corrected_value" in body:
         field.corrected_value = body["corrected_value"]
         field.final_value = body["corrected_value"]
@@ -198,9 +208,7 @@ async def preview_document(
     db: AsyncSession = Depends(get_db),
 ):
     """Belge önizleme — orijinal dosyayı döndür."""
-    doc = await db.get(Document, uuid.UUID(document_id))
-    if not doc:
-        raise HTTPException(status_code=404, detail="Belge bulunamadı")
+    doc = await require_document_ownership(db, document_id, user.id)
 
     storage = StorageService()
     try:
@@ -222,9 +230,7 @@ async def process_document(
     db: AsyncSession = Depends(get_db),
 ):
     """Belgeyi AI ile tekrar işle."""
-    doc = await db.get(Document, uuid.UUID(document_id))
-    if not doc:
-        raise HTTPException(status_code=404, detail="Belge bulunamadı")
+    doc = await require_document_ownership(db, document_id, user.id)
 
     doc.status = "processing"
     await db.commit()

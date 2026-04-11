@@ -26,7 +26,8 @@ export default function AgentChat({ projectId }: { projectId: string }) {
     const token = localStorage.getItem('token')
     if (!token || !projectId) return
 
-    const wsUrl = `ws://${window.location.hostname}:8000/api/agent/ws/${projectId}?token=${token}`
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+    const wsUrl = `${protocol}//${window.location.host}/api/agent/ws/${projectId}?token=${token}`
     ws.current = new WebSocket(wsUrl)
 
     ws.current.onopen = () => setIsConnected(true)

@@ -63,8 +63,8 @@ export default function Settings() {
                   )}
                 </div>
 
-                {/* API Key girişi */}
-                {p.id !== 'ollama' && (
+                {/* API Key girişi - Ollama ve Mock için gerekmez */}
+                {p.id !== 'ollama' && p.id !== 'mock' && (
                   <div style={{ marginTop: 16 }}>
                     {showKeyInput === p.id ? (
                       <div style={{ display: 'flex', gap: 8 }}>
