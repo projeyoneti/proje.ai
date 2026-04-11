@@ -3,6 +3,7 @@ import Layout from './components/Layout'
 import Login from './pages/Login'
 import Projects from './pages/Projects'
 import ProjectDashboard from './pages/ProjectDashboard'
+import Dashboard from './pages/Dashboard'
 import Upload from './pages/Upload'
 import ExtractionReview from './pages/ExtractionReview'
 import DataView from './pages/DataView'
@@ -26,7 +27,8 @@ export default function App() {
           <PrivateRoute>
             <Layout>
               <Routes>
-                <Route path="/" element={<Navigate to="/projects" replace />} />
+                <Route path="/" element={<Navigate to="/dashboard" replace />} />
+                <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/projects" element={<Projects />} />
                 <Route path="/projects/:id" element={<ProjectDashboard />} />
                 <Route path="/projects/:id/upload" element={<Upload />} />

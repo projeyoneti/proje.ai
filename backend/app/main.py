@@ -85,7 +85,7 @@ async def logging_middleware(request: Request, call_next):
 
 # Route'ları bağla
 from app.api import auth, projects, documents, agent_chat, templates, exports, settings as settings_api
-from app.api import notifications, project_members
+from app.api import notifications, project_members, analytics, pdf_export
 
 app.include_router(auth.router, prefix="/api/auth", tags=["Auth"])
 app.include_router(projects.router, prefix="/api/projects", tags=["Projeler"])
@@ -96,6 +96,8 @@ app.include_router(exports.router, prefix="/api/exports", tags=["Dışa Aktarma"
 app.include_router(settings_api.router, prefix="/api/settings", tags=["Ayarlar"])
 app.include_router(notifications.router, prefix="/api/notifications", tags=["Bildirimler"])
 app.include_router(project_members.router, prefix="/api/members", tags=["Proje Üyeleri"])
+app.include_router(analytics.router, prefix="/api/analytics", tags=["Analitik"])
+app.include_router(pdf_export.router, prefix="/api/export", tags=["PDF/CSV Export"])
 
 
 @app.get("/api/health")
