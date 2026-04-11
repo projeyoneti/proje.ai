@@ -29,3 +29,4 @@ class User(Base):
     # İlişkiler
     projects = relationship("Project", back_populates="owner")
     settings = relationship("UserSettings", back_populates="user", uselist=False)
+    notifications = relationship("Notification", back_populates="user", cascade="all, delete-orphan")

@@ -8,3 +8,5 @@ from app.models.user_settings import UserSettings
 from app.models.agent_conversation import AgentConversation
 from app.models.custom_table import CustomTable
 from app.models.template import Template
+from app.models.notification import Notification
+from app.models.project_member import ProjectMember
