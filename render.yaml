@@ -1,0 +1,62 @@
+services:
+  # FastAPI Backend
+  - type: web
+    name: docui-api
+    runtime: python
+    plan: free
+    region: frankfurt
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: docui-db
+          property: connectionString
+      - key: JWT_SECRET
+        sync: false
+      - key: JWT_ALGORITHM
+        value: HS256
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: QWEN_API_KEY
+        sync: false
+      - key: OLLAMA_URL
+        value: http://localhost:11434
+      - key: CORS_ORIGINS
+        fromService:
+          name: docui-web
+          type: static
+          property: host
+          envVarKey: FRONTEND_URL
+      - key: PYTHON_VERSION
+        value: 3.11.0
+
+  # React Frontend (static site)
+  - type: static
+    name: docui-web
+    runtime: static
+    plan: free
+    region: frankfurt
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: VITE_API_BASE_URL
+        fromService:
+          name: docui-api
+          type: web
+          property: host
+          envVarKey: VITE_API_BASE_URL
+
+databases:
+  - name: docui-db
+    databaseName: docui
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: "16"

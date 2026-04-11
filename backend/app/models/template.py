@@ -3,7 +3,8 @@
 import uuid
 from datetime import datetime
 from sqlalchemy import String, DateTime, Text, func, ForeignKey
-from sqlalchemy.dialects.postgresql import UUID, JSONB
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import JSON
 from sqlalchemy.orm import Mapped, mapped_column
 from app.database import Base
 
@@ -18,7 +19,7 @@ class Template(Base):
     description: Mapped[str] = mapped_column(Text, default="")
     file_path: Mapped[str] = mapped_column(String(500), nullable=False)
     file_type: Mapped[str] = mapped_column(String(50), default="docx")  # docx, pdf, xlsx
-    placeholders: Mapped[dict] = mapped_column(JSONB, default=dict)
+    placeholders: Mapped[dict] = mapped_column(JSON, default=dict)
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id"), nullable=True
     )

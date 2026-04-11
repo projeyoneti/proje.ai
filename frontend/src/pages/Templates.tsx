@@ -3,7 +3,7 @@ import { useTemplates } from '../api/hooks'
 import { FileText, FileSpreadsheet, File } from 'lucide-react'
 
 export default function Templates() {
-  const { id: projectId } = useParams<{ id: string }>()
+  useParams<{ id: string }>()
   const { data: templatesData, isLoading } = useTemplates()
 
   const templates = templatesData?.templates || []
@@ -26,7 +26,7 @@ export default function Templates() {
           <div className="thinking">Yükleniyor...</div>
         ) : templates.length === 0 ? (
           <div className="empty-state">
-            <div className="empty-icon">📝</div>
+            <div className="empty-icon"><FileText size={48} style={{ opacity: 0.5 }} /></div>
             <h3>Henüz şablon yok</h3>
             <p>Yönetici panelinden form şablonları yükleyebilirsiniz.</p>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: 12 }}>

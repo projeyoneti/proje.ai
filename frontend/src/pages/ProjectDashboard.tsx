@@ -1,7 +1,7 @@
 import { useParams } from 'react-router-dom'
 import { useProject } from '../api/hooks'
 import AgentChat from '../components/AgentChat'
-import { FileText, CheckCircle, Clock, XCircle, AlertTriangle } from 'lucide-react'
+import { FileText, CheckCircle, Clock, XCircle, Upload, CheckSquare, BarChart, Package } from 'lucide-react'
 
 export default function ProjectDashboard() {
   const { id } = useParams<{ id: string }>()
@@ -12,10 +12,10 @@ export default function ProjectDashboard() {
   const sc = project?.status_counts || {}
 
   const stats = [
-    { label: 'Toplam Belge', value: project?.document_count || 0, icon: '📄', color: 'rgba(116, 185, 255, 0.15)' },
-    { label: 'Onaylanan', value: sc.approved || 0, icon: '✅', color: 'rgba(0, 206, 201, 0.15)' },
-    { label: 'Bekleyen', value: (sc.uploaded || 0) + (sc.extracted || 0), icon: '⏳', color: 'rgba(253, 203, 110, 0.15)' },
-    { label: 'Reddedilen', value: sc.rejected || 0, icon: '❌', color: 'rgba(255, 107, 107, 0.15)' },
+    { label: 'Toplam Belge', value: project?.document_count || 0, icon: <FileText size={24} />, color: 'rgba(59, 130, 246, 0.15)' },
+    { label: 'Onaylanan', value: sc.approved || 0, icon: <CheckCircle size={24} />, color: 'rgba(16, 185, 129, 0.15)' },
+    { label: 'Bekleyen', value: (sc.uploaded || 0) + (sc.extracted || 0), icon: <Clock size={24} />, color: 'rgba(245, 158, 11, 0.15)' },
+    { label: 'Reddedilen', value: sc.rejected || 0, icon: <XCircle size={24} />, color: 'rgba(239, 68, 68, 0.15)' },
   ]
 
   return (
@@ -78,16 +78,16 @@ export default function ProjectDashboard() {
               </div>
               <div className="card-body" style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
                 <a href={`/projects/${id}/upload`} className="btn btn-secondary">
-                  📤 Belge Yükle
+                  <Upload size={16} /> Belge Yükle
                 </a>
                 <a href={`/projects/${id}/review`} className="btn btn-secondary">
-                  ✅ Doğrulama
+                  <CheckSquare size={16} /> Doğrulama
                 </a>
                 <a href={`/projects/${id}/data`} className="btn btn-secondary">
-                  📊 Veri Görünümü
+                  <BarChart size={16} /> Veri Görünümü
                 </a>
                 <a href={`/projects/${id}/export`} className="btn btn-secondary">
-                  📦 Dışa Aktar
+                  <Package size={16} /> Dışa Aktar
                 </a>
               </div>
             </div>

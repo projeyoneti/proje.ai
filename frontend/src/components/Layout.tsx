@@ -39,7 +39,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           <div className="logo-icon">
             <Bot size={22} color="white" />
           </div>
-          <h1>DocuAgent</h1>
+          <h1 className="brand-title">
+            Proje Yönetimi <span className="brand-ai">AI</span>
+          </h1>
         </div>
 
         <nav className="sidebar-nav">

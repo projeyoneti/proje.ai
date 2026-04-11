@@ -3,7 +3,8 @@
 import uuid
 from datetime import datetime
 from sqlalchemy import String, DateTime, func, ForeignKey
-from sqlalchemy.dialects.postgresql import UUID, JSONB
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import JSON
 from sqlalchemy.orm import Mapped, mapped_column
 from app.database import Base
 
@@ -18,8 +19,8 @@ class CustomTable(Base):
         UUID(as_uuid=True), ForeignKey("projects.id"), nullable=False
     )
     table_name: Mapped[str] = mapped_column(String(255), nullable=False)
-    columns_def: Mapped[dict] = mapped_column(JSONB, nullable=False)
-    data: Mapped[list] = mapped_column(JSONB, default=list)
+    columns_def: Mapped[dict] = mapped_column(JSON, nullable=False)
+    data: Mapped[list] = mapped_column(JSON, default=list)
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id"), nullable=True
     )

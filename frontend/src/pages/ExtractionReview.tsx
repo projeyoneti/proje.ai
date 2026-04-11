@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useParams } from 'react-router-dom'
 import { useDocuments, useDocument, useUpdateField } from '../api/hooks'
-import { Search, SearchPlus, SearchMinus, Maximize } from 'lucide-react'
+import { AlertCircle, ZoomIn, ZoomOut, CheckCircle, ListTodo, Clock, FileText, XCircle, Maximize } from 'lucide-react'
 import AgentChat from '../components/AgentChat'
 
 const FIELD_LABELS: Record<string, string> = {
@@ -107,8 +107,8 @@ export default function ExtractionReview() {
                   doc.status === 'approved' ? 'success' :
                   doc.status === 'extracted' ? 'info' : 'warning'
                 }`} style={{ fontSize: '0.65rem', flexShrink: 0 }}>
-                  {doc.status === 'approved' ? '✅' :
-                   doc.status === 'extracted' ? '📋' : '⏳'}
+                  {doc.status === 'approved' ? <CheckCircle size={14} /> :
+                   doc.status === 'extracted' ? <ListTodo size={14} /> : <Clock size={14} />}
                 </span>
               </div>
             ))
@@ -131,8 +131,8 @@ export default function ExtractionReview() {
                 position: 'absolute', top: 16, right: 16, zIndex: 10,
                 display: 'flex', gap: 8, background: 'var(--bg-glass)', padding: 8, borderRadius: 8, backdropFilter: 'blur(10px)'
               }}>
-                <button className="btn btn-secondary btn-sm" onClick={() => setScale(s => Math.min(s + 0.2, 4))}><SearchPlus size={16} /></button>
-                <button className="btn btn-secondary btn-sm" onClick={() => setScale(s => Math.max(s - 0.2, 0.5))}><SearchMinus size={16} /></button>
+                <button className="btn btn-secondary btn-sm" onClick={() => setScale(s => Math.min(s + 0.2, 4))}><ZoomIn size={16} /></button>
+                <button className="btn btn-secondary btn-sm" onClick={() => setScale(s => Math.max(s - 0.2, 0.5))}><ZoomOut size={16} /></button>
                 <button className="btn btn-secondary btn-sm" onClick={() => { setScale(1); setPosition({x:0, y:0}) }}><Maximize size={16} /></button>
               </div>
               <img
@@ -155,7 +155,7 @@ export default function ExtractionReview() {
             </>
           ) : (
             <div className="empty-state">
-              <div className="empty-icon">📄</div>
+              <div className="empty-icon"><FileText size={48} style={{ opacity: 0.5 }} /></div>
               <h3>Belge seçin</h3>
               <p>Soldan bir belge seçerek önizleyin</p>
             </div>
@@ -181,11 +181,11 @@ export default function ExtractionReview() {
               ))}
 
               <div style={{ display: 'flex', gap: 8, marginTop: 20 }}>
-                <button className="btn btn-success btn-sm" style={{ flex: 1 }}>
-                  Tümünü Onayla ✅
+                <button className="btn btn-success btn-sm" style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+                  Tümünü Onayla <CheckCircle size={14} />
                 </button>
-                <button className="btn btn-danger btn-sm">
-                  Reddet ❌
+                <button className="btn btn-danger btn-sm" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+                  Reddet <XCircle size={14} />
                 </button>
               </div>
             </>
@@ -237,7 +237,7 @@ function FieldRow({ field, onUpdate }: { field: any; onUpdate: (val: string) => 
         %{Math.round(field.confidence * 100)}
       </span>
 
-      {field.needs_review && <span title="İnceleme gerekli">⚠️</span>}
+      {field.needs_review && <span title="İnceleme gerekli" style={{ marginLeft: 4, display: 'flex' }}><AlertCircle size={14} color="var(--warning)" /></span>}
     </div>
   )
 }

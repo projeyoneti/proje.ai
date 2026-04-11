@@ -21,15 +21,15 @@ describe('API Client', () => {
   it('attaches Authorization header when token exists', async () => {
     localStorage.setItem('token', 'test-token-123');
     const { default: api } = await import('../api/client');
-    const config = { headers: {} as Record<string, string> };
-    const result = api.interceptors.request.handlers[0].fulfilled(config);
+    const config = { headers: {} as any };
+    const result = (api.interceptors.request as any).handlers[0].fulfilled(config);
     expect(result.headers.Authorization).toBe('Bearer test-token-123');
   });
 
   it('does not attach Authorization header when no token', async () => {
     const { default: api } = await import('../api/client');
-    const config = { headers: {} as Record<string, string> };
-    const result = api.interceptors.request.handlers[0].fulfilled(config);
+    const config = { headers: {} as any };
+    const result = (api.interceptors.request as any).handlers[0].fulfilled(config);
     expect(result.headers.Authorization).toBeUndefined();
   });
 
@@ -42,7 +42,7 @@ describe('API Client', () => {
     const error = { response: { status: 401 } };
 
     try {
-      await api.interceptors.response.handlers.rejected(error);
+      await (api.interceptors.response as any).handlers[0].rejected(error);
     } catch {
       // expected
     }

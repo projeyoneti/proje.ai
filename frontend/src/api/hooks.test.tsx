@@ -39,7 +39,7 @@ describe('API Hooks', () => {
 
   it('useLogin calls correct endpoint', async () => {
     const client = await import('../api/client');
-    client.default.post.mockResolvedValue({
+    (client.default.post as any).mockResolvedValue({
       data: { access_token: 'tok', user: { id: '1' } },
     });
 
@@ -60,7 +60,7 @@ describe('API Hooks', () => {
 
   it('useProjects calls correct endpoint', async () => {
     const client = await import('../api/client');
-    client.default.get.mockResolvedValue({
+    (client.default.get as any).mockResolvedValue({
       data: { projects: [{ id: '1', name: 'Test' }] },
     });
 
@@ -80,7 +80,7 @@ describe('API Hooks', () => {
 
   it('useDocument calls endpoint when docId provided', async () => {
     const client = await import('../api/client');
-    client.default.get.mockResolvedValue({
+    (client.default.get as any).mockResolvedValue({
       data: { id: 'doc1', file_name: 'test.pdf', fields: [] },
     });
 

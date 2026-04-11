@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { Send } from 'lucide-react'
+import { Send, Bot, CheckSquare, FileSpreadsheet, Calculator, Package, Check, X } from 'lucide-react'
 
 interface Message {
   role: 'user' | 'assistant' | 'system'
@@ -12,7 +12,7 @@ export default function AgentChat({ projectId }: { projectId: string }) {
   const [messages, setMessages] = useState<Message[]>([
     {
       role: 'system',
-      content: '🤖 AI Asistan hazır. Komut yazarak belgeleri yönetebilirsiniz.',
+      content: 'AI Asistan hazır. Komut yazarak belgeleri yönetebilirsiniz.',
       timestamp: new Date(),
     },
   ])
@@ -117,7 +117,8 @@ export default function AgentChat({ projectId }: { projectId: string }) {
     <div className="agent-chat-panel">
       <div className="chat-header">
         <h3>
-          🤖 AI Asistan
+          <Bot size={20} style={{ color: 'var(--accent-primary)' }} />
+          AI Asistan
           <span
             style={{
               width: 8,
@@ -138,13 +139,17 @@ export default function AgentChat({ projectId }: { projectId: string }) {
             {msg.toolResults && msg.toolResults.length > 0 && (
               <div className="tool-results">
                 {msg.toolResults.map((tr, j) => (
-                  <div key={j} style={{ marginBottom: 4 }}>
-                    {tr.success ? '✅' : '❌'}{' '}
-                    {tr.data
-                      ? typeof tr.data === 'string'
-                        ? tr.data
-                        : JSON.stringify(tr.data, null, 2).substring(0, 200)
-                      : tr.error || 'Sonuç yok'}
+                  <div key={j} style={{ marginBottom: 4, display: 'flex', alignItems: 'flex-start', gap: '6px' }}>
+                    <span style={{ marginTop: '2px', flexShrink: 0 }}>
+                      {tr.success ? <Check size={14} color="var(--success)" /> : <X size={14} color="var(--danger)" />}
+                    </span>
+                    <span>
+                      {tr.data
+                        ? typeof tr.data === 'string'
+                          ? tr.data
+                          : JSON.stringify(tr.data, null, 2).substring(0, 200)
+                        : tr.error || 'Sonuç yok'}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -173,11 +178,19 @@ export default function AgentChat({ projectId }: { projectId: string }) {
         </button>
       </div>
 
-      <div className="quick-commands">
-        <button onClick={() => setInput('Onaylanmamış belgeleri listele')}>📋 Bekleyenler</button>
-        <button onClick={() => setInput('Excel oluştur')}>📊 Excel</button>
-        <button onClick={() => setInput('Toplam tutarı hesapla')}>💰 Toplam</button>
-        <button onClick={() => setInput('Rapor paketi oluştur')}>📦 Paket</button>
+      <div className="quick-commands" style={{ padding: '0 16px 16px', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+        <button onClick={() => setInput('Onaylanmamış belgeleri listele')} className="btn btn-sm btn-secondary">
+          <CheckSquare size={14} /> Bekleyenler
+        </button>
+        <button onClick={() => setInput('Excel oluştur')} className="btn btn-sm btn-secondary">
+          <FileSpreadsheet size={14} /> Excel
+        </button>
+        <button onClick={() => setInput('Toplam tutarı hesapla')} className="btn btn-sm btn-secondary">
+          <Calculator size={14} /> Toplam
+        </button>
+        <button onClick={() => setInput('Rapor paketi oluştur')} className="btn btn-sm btn-secondary">
+          <Package size={14} /> Paket
+        </button>
       </div>
     </div>
   )

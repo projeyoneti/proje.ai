@@ -113,7 +113,7 @@ async def register(request: Request, body: RegisterRequest, db: AsyncSession = D
     await db.commit()
     await db.refresh(user)
 
-    auth_logger.info("user_registered", email=user.email, user_id=str(user.id))
+    auth_logger.info("user_registered: %s (id=%s)", user.email, str(user.id))
 
     token = create_access_token({"sub": str(user.id)})
     return TokenResponse(
@@ -130,13 +130,13 @@ async def login(request: Request, body: LoginRequest, db: AsyncSession = Depends
     user = result.scalar_one_or_none()
 
     if not user or not verify_password(body.password, user.hashed_password):
-        auth_logger.warning("login_failed", email=body.email)
+        auth_logger.warning("login_failed: %s", body.email)
         raise HTTPException(status_code=401, detail="Email veya şifre hatalı")
 
     if not user.is_active:
         raise HTTPException(status_code=403, detail="Hesap deaktif")
 
-    auth_logger.info("user_logged_in", email=user.email, user_id=str(user.id))
+    auth_logger.info("user_logged_in: %s (id=%s)", user.email, str(user.id))
 
     token = create_access_token({"sub": str(user.id)})
     return TokenResponse(
